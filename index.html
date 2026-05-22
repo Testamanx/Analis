@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Status Morbi">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1e293b">
+    <title>Status Morbi — Шпаргалка по анализам</title>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                const baseUrl = window.location.href.split('?')[0];
+                const manifest = {
+                    name: 'Status Morbi',
+                    short_name: 'Status Morbi',
+                    description: 'Клинический справочник интерпретации лабораторных анализов',
+                    start_url: baseUrl,
+                    display: 'standalone',
+                    background_color: '#f4f6f9',
+                    theme_color: '#1e293b',
+                    orientation: 'portrait-primary',
+                    icons: [{
+                        src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192"><rect width="192" height="192" rx="32" fill="#1e293b"/><text x="96" y="110" text-anchor="middle" font-family="sans-serif" font-size="72" font-weight="bold" fill="white">SM</text></svg>'),
+                        sizes: '192x192',
+                        type: 'image/svg+xml',
+                        purpose: 'any maskable'
+                    }]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manifestURL = URL.createObjectURL(blob);
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = manifestURL;
+                document.head.appendChild(link);
+                const swCode = `
+                    const CACHE_NAME = 'status-morbi-v2';
+                    const urlsToCache = ['${baseUrl}'];
+                    self.addEventListener('install', event => {
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+                        );
+                    });
+                    self.addEventListener('fetch', event => {
+                        event.respondWith(
+                            caches.match(event.request).then(response => response || fetch(event.request))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swURL = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swURL).catch(() => {});
+            });
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg: #f4f6f9;
+            --card-bg: #ffffff;
+            --accent: #1e293b;
+            --accent-light: #334155;
+            --primary: #0f766e;
+            --primary-light: #e6f7f5;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --border-hover: #cbd5e1;
+            --nav-bg: #ffffff;
+            --nav-text: #64748b;
+            --nav-active-text: #0f766e;
+            --nav-active-bg: #e6f7f5;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-lg: 0 12px 40px rgba(0,0,0,0.16);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-top: env(safe-area-inset-top, 0px);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.6;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 100%;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            position: relative;
+            padding-top: var(--safe-top);
+        }
+
+        .header {
+            background: var(--accent);
+            color: #fff;
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            box-shadow: var(--shadow-md);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-radius: 0;
+            margin: 0;
+        }
+        .header-title h1 {
+            font-size: clamp(20px, 5vw, 26px);
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            margin: 0;
+            line-height: 1.2;
+        }
+        .header-title span {
+            font-size: 11px;
+            font-weight: 400;
+            color: #94a3b8;
+            display: block;
+            margin-top: 2px;
+            letter-spacing: 0.2px;
+        }
+
+        .top-nav {
+            background: var(--nav-bg);
+            display: flex;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 12px;
+            gap: 6px;
+            z-index: 99;
+            box-shadow: var(--shadow-sm);
+            border-bottom: 1px solid var(--border);
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            position: sticky;
+            top: 0;
+            flex-shrink: 0;
+        }
+        .top-nav::-webkit-scrollbar { display: none; }
+        .top-nav-tab {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--nav-text);
+            transition: all var(--transition);
+            border: 1px solid transparent;
+            background: transparent;
+            white-space: nowrap;
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+            letter-spacing: 0.2px;
+        }
+        .top-nav-tab .nav-icon {
+            font-size: 16px;
+            line-height: 1;
+        }
+        .top-nav-tab.active {
+            background: var(--nav-active-bg);
+            color: var(--nav-active-text);
+            font-weight: 600;
+            border-color: var(--primary);
+            box-shadow: 0 1px 4px rgba(15,118,110,0.1);
+        }
+        .top-nav-tab:active {
+            background: #f1f5f9;
+        }
+        .top-nav-tab.active:active {
+            background: #d0f0ec;
+        }
+
+        .content-area {
+            flex: 1;
+            background: var(--card-bg);
+            margin: 0;
+            padding: 20px 16px;
+            box-shadow: var(--shadow-sm);
+            border-radius: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .content-area h2 {
+            font-size: clamp(18px, 4.5vw, 22px);
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--accent);
+            letter-spacing: -0.2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            background: var(--card-bg);
+            padding-bottom: 12px;
+            z-index: 5;
+        }
+        .content-area h2 .count-badge {
+            background: var(--primary-light);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 50px;
+        }
+
+        .test-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            margin-bottom: 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all var(--transition);
+            gap: 12px;
+            min-height: 60px;
+            -webkit-tap-highlight-color: rgba(15,118,110,0.1);
+        }
+        .test-card:active {
+            background: #f8fafc;
+            border-color: var(--primary);
+            transform: scale(0.99);
+        }
+        @media (hover: hover) {
+            .test-card:hover {
+                border-color: var(--primary);
+                box-shadow: 0 2px 12px rgba(15,118,110,0.08);
+                transform: translateY(-1px);
+            }
+        }
+        .test-card-left {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+            min-width: 0;
+        }
+        .test-name {
+            font-weight: 600;
+            font-size: clamp(13px, 3.5vw, 15px);
+            color: var(--accent);
+            letter-spacing: -0.1px;
+            word-break: break-word;
+        }
+        .test-refs {
+            font-size: clamp(11px, 2.8vw, 13px);
+            color: var(--text-secondary);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .test-refs span {
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 50px;
+            white-space: nowrap;
+            font-weight: 500;
+            font-size: clamp(10px, 2.5vw, 12px);
+            color: var(--accent-light);
+        }
+        .test-card-btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all var(--transition);
+            font-size: 15px;
+            flex-shrink: 0;
+            font-weight: 700;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .test-card-btn:active {
+            background: #0d5e57;
+            transform: scale(0.94);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            height: -webkit-fill-available;
+            background: rgba(15,23,42,0.6);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            z-index: 1000;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            animation: fadeIn 0.25s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .modal-content {
+            background: #fff;
+            border-radius: 20px 20px 0 0;
+            padding: 24px 20px calc(20px + var(--safe-bottom));
+            width: 100%;
+            max-width: 100%;
+            max-height: 85vh;
+            max-height: calc(85vh - var(--safe-top));
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+            box-shadow: var(--shadow-lg);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-handle {
+            width: 36px;
+            height: 5px;
+            background: #cbd5e1;
+            border-radius: 10px;
+            margin: 0 auto 16px;
+        }
+        .modal-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: #f1f5f9;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition);
+            color: var(--text-secondary);
+            font-weight: 600;
+            -webkit-tap-highlight-color: transparent;
+            z-index: 5;
+        }
+        .modal-close:active { background: #e2e8f0; color: var(--accent); }
+        .modal-content h3 {
+            font-size: clamp(18px, 5vw, 22px);
+            font-weight: 700;
+            margin-bottom: 14px;
+            color: var(--accent);
+            padding-right: 36px;
+            letter-spacing: -0.2px;
+        }
+        .modal-ref-block {
+            background: #f8fafc;
+            border-left: 4px solid var(--primary);
+            padding: 12px 14px;
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            margin-bottom: 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            font-size: 13px;
+        }
+        .modal-ref-block .ref-badge {
+            background: #fff;
+            border: 1px solid var(--border);
+            padding: 5px 12px;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+        .modal-section-title {
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 8px;
+            margin-top: 16px;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal-section-title .icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .icon-down { background: #dc2626; }
+        .icon-up { background: #d97706; }
+        .modal-text {
+            font-size: 13px;
+            line-height: 1.7;
+            color: var(--text);
+            margin-bottom: 10px;
+        }
+
+        .footer {
+            background: var(--card-bg);
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: var(--shadow-sm);
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            margin: 0;
+        }
+        .footer-main {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .footer-left .doctor-name {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--accent);
+            letter-spacing: -0.1px;
+        }
+        .footer-left .doctor-spec {
+            font-size: 11px;
+            color: var(--text-secondary);
+            letter-spacing: 0.2px;
+        }
+        .footer-right {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .social-link {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: color var(--transition);
+            cursor: pointer;
+            letter-spacing: 0.2px;
+            padding: 6px 12px;
+            border-radius: 50px;
+            background: #f8fafc;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .social-link:active { color: var(--primary); background: var(--primary-light); }
+        .social-link.insta-warning { color: #94a3b8; }
+        .footer-disclaimer {
+            font-size: 10px;
+            color: #94a3b8;
+            line-height: 1.4;
+            text-align: left;
+        }
+        .footer-medical-disclaimer {
+            font-size: 11px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            text-align: left;
+            padding: 8px 12px;
+            background: #fefce8;
+            border-radius: 8px;
+            border: 1px solid #fde68a;
+            font-weight: 500;
+        }
+        .footer-medical-disclaimer strong {
+            color: #b45309;
+        }
+
+        ::-webkit-scrollbar { width: 3px; height: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        @media (min-width: 768px) {
+            body {
+                padding: 20px;
+                align-items: center;
+            }
+            .app-container {
+                max-width: 1000px;
+                border-radius: var(--radius);
+                box-shadow: var(--shadow-lg);
+                min-height: auto;
+                background: var(--bg);
+                overflow: hidden;
+            }
+            .header {
+                border-radius: var(--radius) var(--radius) 0 0;
+                position: static;
+                padding: 24px 32px;
+            }
+            .header-title h1 {
+                font-size: 26px;
+            }
+            .top-nav {
+                position: static;
+                flex-wrap: wrap;
+                justify-content: center;
+                padding: 12px 20px;
+                gap: 8px;
+                border-bottom: 1px solid var(--border);
+                box-shadow: none;
+            }
+            .top-nav-tab {
+                font-size: 13px;
+                padding: 8px 16px;
+            }
+            .content-area {
+                border-radius: 0;
+                padding: 28px 32px;
+                max-height: none;
+                min-height: 400px;
+            }
+            .content-area h2 {
+                position: static;
+                background: transparent;
+                font-size: 22px;
+            }
+            .footer {
+                border-radius: 0 0 var(--radius) var(--radius);
+                padding: 18px 32px;
+            }
+            .footer-main {
+                flex-direction: row;
+            }
+            .modal-overlay {
+                align-items: center;
+            }
+            .modal-content {
+                border-radius: var(--radius);
+                max-width: 650px;
+                margin: auto;
+                max-height: 80vh;
+                padding: 28px 32px;
+            }
+            .modal-handle {
+                display: none;
+            }
+            .test-card {
+                min-height: 50px;
+                padding: 14px 18px;
+            }
+            .test-card:active {
+                transform: none;
+            }
+            .test-name {
+                font-size: 15px;
+            }
+            .test-refs {
+                font-size: 13px;
+            }
+            .test-refs span {
+                font-size: 12px;
+            }
+            .modal-text {
+                font-size: 14px;
+            }
+            .social-link:hover {
+                color: var(--primary);
+                background: var(--primary-light);
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .app-container {
+                max-width: 1100px;
+            }
+            .content-area {
+                padding: 32px 40px;
+            }
+            .top-nav-tab {
+                font-size: 14px;
+                padding: 10px 18px;
+            }
+            .top-nav-tab .nav-icon {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header class="header">
+            <div class="header-title">
+                <h1>STATUS MORBI</h1>
+                <span>Клинический справочник интерпретации лабораторных анализов</span>
+            </div>
+        </header>
+
+        <nav class="top-nav" id="topNav"></nav>
+
+        <div class="content-area" id="contentArea"></div>
+
+        <footer class="footer">
+            <div class="footer-main">
+                <div class="footer-left">
+                    <div class="doctor-name">Андрюшин Алексей Сергеевич</div>
+                    <div class="doctor-spec">Торакальный хирург, онколог</div>
+                </div>
+                <div class="footer-right">
+                    <a class="social-link" href="https://vk.com/st.morbi" target="_blank" rel="noopener">VK</a>
+                    <a class="social-link insta-warning" href="https://www.instagram.com/status.morbi?igsh=ZWF0cWl0a3hncXgy" target="_blank" rel="noopener">Instagram*</a>
+                    <a class="social-link" href="https://t.me/statusmorbi" target="_blank" rel="noopener">Telegram</a>
+                </div>
+            </div>
+            <div class="footer-medical-disclaimer">
+                <strong>ⓘ Ознакомительное приложение.</strong> Информация носит справочный характер и не заменяет консультацию врача. Для постановки диагноза и назначения лечения необходима очная консультация специалиста.
+            </div>
+            <div class="footer-disclaimer">
+                * Meta Platforms Inc. (владелец Instagram и Facebook) признана экстремистской организацией и запрещена на территории Российской Федерации.
+            </div>
+        </footer>
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay" style="display: none;">
+        <div class="modal-content" id="modalContent"></div>
+    </div>
+
+    <script>
+        (function() {
+            const tabsData = {};
+
+            // --- Общий анализ крови ---
+            tabsData['Общий анализ крови'] = {};
+            const cbc = tabsData['Общий анализ крови'];
+            cbc['Гемоглобин (Hb)'] = { refs: ['М: 130–160 г/л', 'Ж: 120–140 г/л'], lowTitle: 'Снижение (анемия)', low: 'Острые и хронические кровопотери (язвенная болезнь, геморрой, меноррагии), дефицит железа, витамина B12 или фолиевой кислоты, гемолиз, апластическая анемия, химиотерапия, ХПН, ревматоидный артрит, беременность (физиологическая гемодилюция).', highTitle: 'Повышение (полицитемия)', high: 'Истинная полицитемия (Vaquez), хроническая гипоксия (ХОБЛ, высокогорье, врождённые пороки сердца), паранеопластические синдромы (опухоли почек, печени, гемангиобластома мозжечка), относительный эритроцитоз при обезвоживании (ожоги, рвота, диарея, диуретики).' };
+            cbc['Эритроциты (RBC)'] = { refs: ['М: 4.0–5.0×10¹²/л', 'Ж: 3.5–4.7×10¹²/л'], lowTitle: 'Эритроцитопения', low: 'Все виды анемий: постгеморрагическая, железодефицитная, B12-дефицитная, гемолитическая, апластическая. Гипергидратация, беременность (физиологическая гемодилюция), гиперпротеинемия.', highTitle: 'Эритроцитоз', high: 'Первичный: истинная полицитемия. Вторичный: ХОБЛ, курение, синдром Пиквика, высокогорье, опухоли с продукцией эритропоэтина, стеноз почечных артерий.' };
+            cbc['Гематокрит (Ht)'] = { refs: ['М: 40–48%', 'Ж: 36–42%'], lowTitle: 'Снижение', low: 'Анемии любого генеза, гипергидратация, инфузионная терапия, беременность, ХПН.', highTitle: 'Повышение', high: 'Гемоконцентрация (обезвоживание при ожогах, рвоте, диарее), истинная полицитемия, симптоматические эритроцитозы при гипоксии. У мужчин >50% — подозрение на полицитемию Vera.' };
+            cbc['Лейкоциты (WBC)'] = { refs: ['4.0–9.0×10⁹/л'], lowTitle: 'Лейкопения', low: 'Вирусные инфекции (грипп, корь, гепатит, ВИЧ), брюшной тиф, сепсис с угнетением костного мозга, агранулоцитоз, приём цитостатиков, лучевая болезнь, апластическая анемия, гиперспленизм.', highTitle: 'Лейкоцитоз', high: 'Бактериальные инфекции (пневмония, пиелонефрит, аппендицит), гнойно-септические процессы, некрозы (инфаркт миокарда, ожоги, панкреонекроз), аутоиммунные болезни, лейкозы, физиологический (после еды, стресс, беременность).' };
+            cbc['Тромбоциты (PLT)'] = { refs: ['180–320×10⁹/л'], lowTitle: 'Тромбоцитопения', low: 'Идиопатическая тромбоцитопеническая пурпура (болезнь Верльгофа), цирроз печени с гиперспленизмом, апластическая анемия, гемобластозы, ДВС-синдром, гепарин-индуцированная тромбоцитопения, цитостатики.', highTitle: 'Тромбоцитоз', high: 'Хронические воспалительные заболевания, острое кровотечение, железодефицитная анемия, злокачественные новообразования, спленэктомия, эссенциальная тромбоцитемия.' };
+            cbc['СОЭ (скорость оседания эритроцитов)'] = { refs: ['М: 2–10 мм/ч', 'Ж: 2–15 мм/ч'], lowTitle: 'Снижение', low: 'Эритремия, хроническая сердечная недостаточность, гипофибриногенемия, приём кортикостероидов, кахексия.', highTitle: 'Повышение', high: 'Парапротеинемические гемобластозы (миеломная болезнь, макроглобулинемия Вальденстрёма), системные аутоиммунные заболевания (СКВ, ревматоидный артрит), сепсис, паранеопластические реакции, беременность, анемия. СОЭ >100 мм/ч — онкопоиск обязателен.' };
+            cbc['MCV (средний объём эритроцита)'] = { refs: ['80–100 фл'], lowTitle: 'Микроцитоз (< 80 фл)', low: 'Железодефицитная анемия, талассемия, анемия хронических заболеваний, отравление свинцом.', highTitle: 'Макроцитоз (> 100 фл)', high: 'B12-дефицитная и фолиеводефицитная анемия, алкоголизм, заболевания печени, гипотиреоз, миелодиспластический синдром, приём цитостатиков.' };
+            cbc['MCH (среднее содержание Hb в эритроците)'] = { refs: ['27–34 пг'], lowTitle: 'Гипохромия', low: 'Железодефицитная анемия, талассемия, хронические заболевания.', highTitle: 'Гиперхромия', high: 'B12-дефицитная и фолиеводефицитная анемия, гипотиреоз.' };
+            cbc['Нейтрофилы (NEUT)'] = { refs: ['47–72% (2.0–7.0×10⁹/л)'], lowTitle: 'Нейтропения', low: 'Агранулоцитоз, вирусные инфекции, брюшной тиф, апластическая анемия, цитостатики.', highTitle: 'Нейтрофилёз', high: 'Острые бактериальные инфекции, инфаркт миокарда, ожоги, панкреатит, сепсис, лейкозы, кортикостероиды.' };
+            cbc['Лимфоциты (LYMPH)'] = { refs: ['19–37% (1.0–4.8×10⁹/л)'], lowTitle: 'Лимфопения', low: 'Иммунодефициты, ВИЧ, кортикостероиды, лучевая терапия, цитостатики, терминальная стадия онкозаболеваний.', highTitle: 'Лимфоцитоз', high: 'Вирусные инфекции (инфекционный мононуклеоз, гепатит, ЦМВ, коклюш), хронический лимфолейкоз, туберкулёз, аутоиммунные заболевания.' };
+            cbc['Моноциты (MONO)'] = { refs: ['3–11% (0.1–0.8×10⁹/л)'], lowTitle: 'Монопения', low: 'Апластическая анемия, кортикостероиды, волосатоклеточный лейкоз.', highTitle: 'Моноцитоз', high: 'Инфекционный мононуклеоз, туберкулёз, бруцеллёз, подострый бактериальный эндокардит, саркоидоз, миеломоноцитарный лейкоз, болезнь Крона.' };
+            cbc['Эозинофилы (EO)'] = { refs: ['0–5% (0.02–0.3×10⁹/л)'], lowTitle: 'Эозинопения', low: 'Острые бактериальные инфекции, стресс, кортикостероиды, синдром Кушинга.', highTitle: 'Эозинофилия', high: 'Паразитарные инвазии (аскаридоз, описторхоз, трихинеллёз), аллергические заболевания (бронхиальная астма, поллиноз), эозинофильный эзофагит, лекарственная аллергия, узелковый периартериит, эозинофильный лейкоз.' };
+            cbc['Базофилы (BASO)'] = { refs: ['0–1% (0–0.1×10⁹/л)'], lowTitle: 'Базопения', low: 'Гипертиреоз, острые инфекции, кортикостероиды, стресс.', highTitle: 'Базофилия', high: 'Хронический миелолейкоз, истинная полицитемия, язвенный колит, гипотиреоз, ветряная оспа.' };
+
+            // --- Биохимия крови ---
+            tabsData['Биохимия крови'] = {};
+            const bch = tabsData['Биохимия крови'];
+            bch['Общий белок'] = { refs: ['65–85 г/л'], lowTitle: 'Гипопротеинемия', low: 'Недостаточность питания, синдромы мальабсорбции, заболевания печени (снижение синтеза), нефротический синдром (потеря с мочой), обширные ожоги, энтеропатии с потерей белка.', highTitle: 'Гиперпротеинемия', high: 'Относительная при дегидратации; абсолютная при миеломной болезни (парапротеинемия), хроническом гепатите и циррозе за счёт поликлональной гипергаммаглобулинемии, макроглобулинемия Вальденстрёма.' };
+            bch['Альбумин'] = { refs: ['35–50 г/л'], lowTitle: 'Гипоальбуминемия', low: 'Печёночная недостаточность (цирроз, гепатит), нефротический синдром, катаболические состояния (сепсис, ожоги, обширные операции), энтеропатии с потерей белка, недостаточность питания.', highTitle: 'Гиперальбуминемия', high: 'Практически всегда относительная — следствие дегидратации.' };
+            bch['АЛТ (аланинаминотрансфераза)'] = { refs: ['М: до 40 Ед/л', 'Ж: до 32 Ед/л'], lowTitle: 'Снижение', low: 'Клинически незначимо. Может указывать на дефицит пиридоксина (витамина B6).', highTitle: 'Повышение', high: 'Острые вирусные и токсические гепатиты, отравление парацетамолом, стеатоз/стеатогепатит (НАЖБП), метастазы в печень, инфекционный мононуклеоз, приём статинов и других гепатотоксичных препаратов, аутоиммунный гепатит.' };
+            bch['АСТ (аспартатаминотрансфераза)'] = { refs: ['М: до 40 Ед/л', 'Ж: до 32 Ед/л'], lowTitle: 'Снижение', low: 'Клинически незначимо. Возможен дефицит пиридоксина.', highTitle: 'Повышение', high: 'Повреждение печени, миокарда и скелетной мускулатуры: инфаркт миокарда, миокардит, рабдомиолиз (краш-синдром, интенсивные тренировки), гепатиты, токсическое поражение печени. Соотношение АСТ/АЛТ >2 — алкогольный гепатит.' };
+            bch['Билирубин общий'] = { refs: ['8.5–20.5 мкмоль/л'], lowTitle: 'Снижение', low: 'Клинически незначимо. Может быть при приёме некоторых лекарств (фенобарбитал, салицилаты).', highTitle: 'Повышение (гипербилирубинемия)', high: 'Непрямой билирубин: гемолиз, синдром Жильбера, синдром Криглера-Найяра. Прямой билирубин: холестаз (ЖКБ, опухоли билиарного тракта, лекарственный гепатит), гепатиты, цирроз, синдром Дабина-Джонсона.' };
+            bch['Мочевина'] = { refs: ['2.5–8.3 ммоль/л'], lowTitle: 'Снижение', low: 'Печёночная недостаточность (нарушение синтеза), голодание, беременность, синдром неадекватной секреции АДГ.', highTitle: 'Повышение (азотемия)', high: 'Почечная недостаточность (острая и хроническая), высокое потребление белка, желудочно-кишечные кровотечения, катаболические состояния, обезвоживание, приём глюкокортикостероидов.' };
+            bch['Креатинин'] = { refs: ['М: 62–115 мкмоль/л', 'Ж: 53–97 мкмоль/л'], lowTitle: 'Снижение', low: 'Уменьшение мышечной массы (кахексия, длительная иммобилизация, ампутации), веганство, пожилой возраст, беременность.', highTitle: 'Повышение', high: 'Острое почечное повреждение, хроническая почечная недостаточность, дегидратация, приём нефротоксичных лекарств (аминогликозиды, НПВС, контраст), краш-синдром, акромегалия.' };
+            bch['Мочевая кислота'] = { refs: ['М: 210–420 мкмоль/л', 'Ж: 150–350 мкмоль/л'], lowTitle: 'Гипоурикемия', low: 'Синдром Фанкони, приём аллопуринола, фебуксостата, пробенецида, болезнь Вильсона-Коновалова, ксантинурия.', highTitle: 'Гиперурикемия', high: 'Подагра, синдром лизиса опухоли (лейкозы, лимфомы), ХПН, приём тиазидных диуретиков, псориаз, ожирение, алкоголь, метаболический синдром.' };
+            bch['Глюкоза (натощак)'] = { refs: ['3.3–5.5 ммоль/л'], lowTitle: 'Гипогликемия', low: 'Передозировка инсулина и сахароснижающих таблеток, инсулинома, печёночная недостаточность, длительное голодание, надпочечниковая недостаточность.', highTitle: 'Гипергликемия', high: 'Сахарный диабет 1 и 2 типа, стрессовая гипергликемия (инфаркт, травма, операция), синдром Кушинга, феохромоцитома, акромегалия, панкреатит.' };
+            bch['С-реактивный белок (СРБ)'] = { refs: ['< 5 мг/л'], lowTitle: 'Снижение', low: 'Нормальный уровень — отсутствие значимого воспаления. Снижение ниже нормы клинически не интерпретируется.', highTitle: 'Повышение', high: 'Бактериальные инфекции (сепсис, пневмония, пиелонефрит), активные аутоиммунные болезни (ревматоидный артрит, болезнь Крона), злокачественные опухоли, некрозы. Незначительное повышение (10-20 мг/л) — низкоуровневое воспаление при атеросклерозе и ожирении.' };
+            bch['ЛДГ (лактатдегидрогеназа)'] = { refs: ['140–280 Ед/л'], lowTitle: 'Снижение', low: 'Клинически незначимо.', highTitle: 'Повышение', high: 'Инфаркт миокарда, гемолиз, мегалобластная анемия, лимфомы, лейкозы, метастазы в печень, панкреатит, рабдомиолиз, ТЭЛА, инфекционный мононуклеоз.' };
+
+            // --- Общий анализ мочи ---
+            tabsData['Общий анализ мочи'] = {};
+            const urine = tabsData['Общий анализ мочи'];
+            urine['Цвет'] = { refs: ['Соломенно-жёлтый'], lowTitle: 'Бесцветная моча', low: 'Полиурия (сахарный и несахарный диабет), гипергидратация, ХПН.', highTitle: 'Изменённый цвет', high: 'Тёмно-жёлтый — обезвоживание. Красный — гематурия, приём свёклы, рифампицина. Бурый («цвет пива») — гепатит, механическая желтуха. Чёрный — алкаптонурия, меланома. Сине-зелёный — инфекция Pseudomonas aeruginosa.' };
+            urine['Прозрачность'] = { refs: ['Прозрачная'], lowTitle: 'Не применяется', low: '', highTitle: 'Мутная моча', high: 'Пиурия (инфекции мочевыводящих путей), кристаллурия (ураты, фосфаты, оксалаты), бактериурия, хилурия (лимфа в моче), примесь спермы.' };
+            urine['Относительная плотность'] = { refs: ['1.010–1.025'], lowTitle: 'Гипостенурия (< 1.010)', low: 'Несахарный диабет, ХПН, гиперкальциемия, полиурическая стадия ОПН, обильное питьё.', highTitle: 'Гиперстенурия (> 1.025)', high: 'Обезвоживание, глюкозурия (сахарный диабет), протеинурия, контрастные вещества, сердечная недостаточность.' };
+            urine['pH'] = { refs: ['5.0–7.0'], lowTitle: 'Снижение pH (кислая моча)', low: 'Мясная диета, сахарный диабет (кетоацидоз), подагра, туберкулёз, голодание.', highTitle: 'Повышение pH (щелочная моча)', high: 'Вегетарианская диета, инфекции мочевыводящих путей (уреаза-продуцирующие бактерии), метаболический алкалоз, приём цитратов, бикарбонатов.' };
+            urine['Белок'] = { refs: ['< 0.033 г/л'], lowTitle: 'Норма', low: 'Отсутствие протеинурии — признак интактных почечных клубочков.', highTitle: 'Протеинурия', high: 'Функциональная (ортостатическая, лихорадочная, физическая нагрузка). Массивная (>3.5 г/сут) — нефротический синдром (гломерулонефрит, диабетическая нефропатия, амилоидоз). Умеренная — интерстициальный нефрит, гипертоническая болезнь, преэклампсия. Микроальбуминурия — самый ранний признак диабетической нефропатии.' };
+            urine['Глюкоза'] = { refs: ['Отсутствует'], lowTitle: 'Норма', low: 'Глюкоза в моче отсутствует при нормальном почечном пороге.', highTitle: 'Глюкозурия', high: 'Сахарный диабет (при гликемии > 10 ммоль/л), почечный диабет (снижение порога реабсорбции), синдром Фанкони, беременность, приём SGLT-2 ингибиторов (глифлозинов).' };
+            urine['Кетоновые тела'] = { refs: ['Отсутствуют'], lowTitle: 'Норма', low: 'Отсутствие кетоновых тел — нормальный метаболизм.', highTitle: 'Кетонурия', high: 'Диабетический кетоацидоз, голодание, алкогольный кетоацидоз, низкоуглеводная диета, рвота, эклампсия.' };
+            urine['Лейкоциты'] = { refs: ['М: 0–3 в п/з', 'Ж: 0–5 в п/з'], lowTitle: 'Норма', low: 'Лейкоциты в пределах референса — нет активного воспаления.', highTitle: 'Лейкоцитурия (пиурия)', high: 'Инфекции мочевыводящих путей (цистит, пиелонефрит, уретрит), гломерулонефрит, интерстициальный нефрит, простатит. Стерильная пиурия (лейкоциты без бактерий) — туберкулёз мочеполовой системы, хламидиоз, микоплазмоз.' };
+            urine['Эритроциты'] = { refs: ['0–1 в п/з'], lowTitle: 'Норма', low: 'Единичные эритроциты допустимы.', highTitle: 'Гематурия', high: 'Гломерулонефрит (изменённые, «выщелоченные» эритроциты), мочекаменная болезнь, опухоль почки или мочевого пузыря, травма, цистит. Болезнь Берже (IgA-нефропатия) после ОРВИ у молодых.' };
+            urine['Бактерии'] = { refs: ['Отсутствуют'], lowTitle: 'Норма', low: 'Моча стерильна в норме.', highTitle: 'Бактериурия', high: 'Инфекции мочевыводящих путей, бессимптомная бактериурия у беременных (требует лечения), контаминация при неправильном сборе.' };
+
+            // --- Коагулограмма ---
+            tabsData['Коагулограмма'] = {};
+            const coag = tabsData['Коагулограмма'];
+            coag['АЧТВ'] = { refs: ['25–35 сек'], lowTitle: 'Укорочение АЧТВ', low: 'Гиперкоагуляция, риск тромбообразования, часто при онкологических заболеваниях и после операций.', highTitle: 'Удлинение АЧТВ', high: 'Дефицит факторов внутреннего пути (VIII — гемофилия A, IX — гемофилия B), волчаночный антикоагулянт (парадокс — риск тромбозов), терапия гепарином, ДВС-синдром.' };
+            coag['ПВ (протромбиновое время)'] = { refs: ['11–16 сек'], lowTitle: 'Укорочение ПВ', low: 'Гиперкоагуляция, приём оральных контрацептивов.', highTitle: 'Удлинение ПВ', high: 'Дефицит витамин К-зависимых факторов (II, VII, IX, X), приём варфарина, заболевания печени, механическая желтуха, ДВС-синдром.' };
+            coag['МНО (INR)'] = { refs: ['0.8–1.2'], lowTitle: 'Низкое МНО', low: 'Гиперкоагуляция, риск тромбоэмболических осложнений.', highTitle: 'Высокое МНО', high: 'Передозировка варфарина (цель 2.0–3.0 для большинства показаний), печёночная недостаточность, ДВС-синдром. МНО >5.0 — опасность спонтанных кровотечений.' };
+            coag['Фибриноген'] = { refs: ['2.0–4.0 г/л'], lowTitle: 'Гипофибриногенемия', low: 'Печёночная недостаточность, ДВС-синдром (потребление факторов), врождённая гипо/афибриногенемия, тромболитическая терапия, укусы змей.', highTitle: 'Гиперфибриногенемия', high: 'Острофазовый ответ на воспаление, инфекцию, травму; беременность, фактор риска сердечно-сосудистых заболеваний, послеоперационный период.' };
+            coag['Д-димер'] = { refs: ['< 250 нг/мл'], lowTitle: 'Отрицательный Д-димер', low: 'Позволяет исключить ТЭЛА и ТГВ с высокой вероятностью (правило PERC/Wells).', highTitle: 'Повышение Д-димера', high: 'ТЭЛА, тромбоз глубоких вен, ДВС-синдром, обширные гематомы, после операций, онкозаболевания, беременность. Неспецифичен для локализации тромбоза.' };
+            coag['Тромбиновое время'] = { refs: ['15–19 сек'], lowTitle: 'Укорочение', low: 'Гиперкоагуляция.', highTitle: 'Удлинение', high: 'Гепаринотерапия, гипофибриногенемия, продукты деградации фибрина (ДВС-синдром), миеломная болезнь.' };
+
+            // --- Гормональный профиль ---
+            tabsData['Гормональный профиль'] = {};
+            const horm = tabsData['Гормональный профиль'];
+            horm['ТТГ (тиреотропный гормон)'] = { refs: ['0.4–4.0 мкМЕ/мл'], lowTitle: 'Пониженный ТТГ', low: 'Первичный гипертиреоз (болезнь Грейвса, токсический узел, многоузловой зоб), тиреотоксическая фаза тиреоидита, передозировка левотироксина.', highTitle: 'Повышенный ТТГ', high: 'Первичный гипотиреоз (аутоиммунный тиреоидит Хашимото), йододефицит, тиреоидит, приём амиодарона, лития, гипотиреоидная фаза подострого тиреоидита.' };
+            horm['Свободный Т4 (тироксин)'] = { refs: ['9–22 пмоль/л'], lowTitle: 'Снижение', low: 'Первичный и вторичный гипотиреоз, приём контрацептивов (повышение ТТГ-связывающего глобулина).', highTitle: 'Повышение', high: 'Тиреотоксикоз, передозировка левотироксина.' };
+            horm['Свободный Т3 (трийодтиронин)'] = { refs: ['2.6–5.7 пмоль/л'], lowTitle: 'Снижение', low: 'Гипотиреоз, синдром эутиреоидной патологии (тяжёлые соматические заболевания), дефицит селена.', highTitle: 'Повышение', high: 'Тиреотоксикоз, Т3-доминантный гипертиреоз, аденома гипофиза с продукцией ТТГ.' };
+            horm['Тестостерон общий (мужчины)'] = { refs: ['М: 8.9–42.0 нмоль/л'], lowTitle: 'Гипогонадизм', low: 'Первичный гипогонадизм (синдром Клайнфельтера, крипторхизм, орхит), вторичный гипогонадизм (аденома гипофиза, гиперпролактинемия), возрастной андрогенодефицит, ожирение, приём глюкокортикостероидов, опиоидов.', highTitle: 'Повышение', high: 'Опухоли яичек (лейдигома), врождённая гиперплазия надпочечников, приём андрогенов, спортивные фармакологические препараты.' };
+            horm['Тестостерон общий (женщины)'] = { refs: ['Ж: 0.5–1.7 нмоль/л'], lowTitle: 'Снижение', low: 'Гипопитуитаризм, надпочечниковая недостаточность, приём оральных контрацептивов.', highTitle: 'Гиперандрогения', high: 'Синдром поликистозных яичников (СПКЯ), врождённая гиперплазия надпочечников, андроген-продуцирующая опухоль яичника или надпочечника, синдром Кушинга.' };
+            horm['Эстрадиол (E2)'] = { refs: ['М: до 160 пмоль/л', 'Ж: зависит от фазы цикла'], lowTitle: 'Снижение', low: 'Менопауза, гипогонадизм, синдром истощения яичников, аменорея на фоне стресса/спорта, нервная анорексия.', highTitle: 'Повышение', high: 'Эстроген-продуцирующие опухоли яичников, гиперплазия коры надпочечников, цирроз печени (нарушение метаболизма), гинекомастия у мужчин, приём эстрогенов.' };
+            horm['Пролактин'] = { refs: ['М: 73–407 мМЕ/л', 'Ж: 109–557 мМЕ/л'], lowTitle: 'Снижение', low: 'Гипопитуитаризм, синдром Шихана (послеродовый некроз гипофиза).', highTitle: 'Гиперпролактинемия', high: 'Пролактинома гипофиза, гипотиреоз (ТРГ стимулирует и ТТГ и пролактин), приём антипсихотиков, антидепрессантов, почечная недостаточность, синдром поликистозных яичников. Проявляется аменореей, галактореей у женщин, импотенцией у мужчин.' };
+            horm['Кортизол (утро)'] = { refs: ['138–635 нмоль/л'], lowTitle: 'Надпочечниковая недостаточность', low: 'Первичная (болезнь Аддисона — аутоиммунное поражение, туберкулёз), вторичная (снижение АКТГ при патологии гипофиза), синдром Уотерхауса-Фридериксена.', highTitle: 'Гиперкортицизм', high: 'Синдром Кушинга: аденома гипофиза (болезнь Кушинга), опухоль надпочечника, эктопическая продукция АКТГ (мелкоклеточный рак лёгкого), стресс, депрессия, алкоголизм, приём глюкокортикостероидов.' };
+            horm['Прогестерон (женщины)'] = { refs: ['Фолл. фаза: 0.3–2.2 нмоль/л', 'Лют. фаза: 7.0–56.6 нмоль/л'], lowTitle: 'Снижение', low: 'Недостаточность лютеиновой фазы, ановуляция, синдром поликистозных яичников, угроза прерывания беременности.', highTitle: 'Повышение', high: 'Беременность, опухоли надпочечников, пузырный занос, хорионкарцинома.' };
+
+            // --- КЩС ---
+            tabsData['КЩС'] = {};
+            const gas = tabsData['КЩС'];
+            gas['pH'] = { refs: ['7.35–7.45'], lowTitle: 'Ацидемия (< 7.35)', low: 'Метаболический ацидоз (снижение HCO₃⁻): диабетический кетоацидоз, лактат-ацидоз, почечная недостаточность, отравление метанолом, этиленгликолем. Респираторный ацидоз (повышение pCO₂): угнетение дыхания, ХОБЛ, тяжёлая пневмония.', highTitle: 'Алкалемия (> 7.45)', high: 'Метаболический алкалоз: рвота, гипокалиемия, приём диуретиков (тиазидных, петлевых). Респираторный алкалоз: гипервентиляция при тревоге, боли, лихорадке, ИВЛ, ТЭЛА.' };
+            gas['pCO₂'] = { refs: ['35–45 мм рт.ст.'], lowTitle: 'Гипокапния (< 35)', low: 'Респираторный алкалоз: гипервентиляция (тревога, боль, лихорадка), ИВЛ, ТЭЛА, печёночная недостаточность.', highTitle: 'Гиперкапния (> 45)', high: 'Респираторный ацидоз: гиповентиляция (угнетение дыхательного центра, ХОБЛ, тяжёлая астма, нервно-мышечные заболевания).' };
+            gas['HCO₃⁻ (бикарбонат)'] = { refs: ['22–26 ммоль/л'], lowTitle: 'Снижение', low: 'Метаболический ацидоз: кетоацидоз, лактат-ацидоз, почечная недостаточность, диарея (потеря бикарбоната).', highTitle: 'Повышение', high: 'Метаболический алкалоз: рвота, гипокалиемия, приём диуретиков.' };
+            gas['BE (избыток/дефицит оснований)'] = { refs: ['−2 до +2 ммоль/л'], lowTitle: 'Отрицательный BE (дефицит)', low: 'Метаболический ацидоз: кетоацидоз, лактат-ацидоз, почечная недостаточность. Значение < −6 указывает на выраженный ацидоз.', highTitle: 'Положительный BE (избыток)', high: 'Метаболический алкалоз: рвота, гипокалиемия, избыток бикарбоната.' };
+            gas['Лактат'] = { refs: ['0.5–2.2 ммоль/л'], lowTitle: 'Норма', low: 'Нормальный уровень лактата — адекватная тканевая перфузия.', highTitle: 'Гиперлактатемия', high: 'Лактат > 4 ммоль/л — маркёр шока (септический, кардиогенный, гиповолемический). Лактат-ацидоз при отравлении метформином, цианидами, мезентериальном тромбозе, тяжёлой гипоксии. Лактат > 10 ммоль/л — критическое состояние с высокой летальностью.' };
+            gas['pO₂'] = { refs: ['80–100 мм рт.ст.'], lowTitle: 'Гипоксемия', low: 'Пневмония, ТЭЛА, отёк лёгких, ателектаз, пневмоторакс, ХОБЛ. pO₂ < 60 мм рт.ст. — дыхательная недостаточность, требующая кислородотерапии.', highTitle: 'Гипероксемия', high: 'Избыточная оксигенотерапия. У пациентов с ХОБЛ может привести к подавлению дыхательного центра.' };
+            gas['Сатурация кислорода (SaO₂)'] = { refs: ['95–100%'], lowTitle: 'Дисатурация', low: 'Гипоксемия любого генеза. SaO₂ < 90% требует немедленной коррекции.', highTitle: 'Гипероксемия', high: 'Избыточная оксигенотерапия.' };
+
+            // --- Электролиты ---
+            tabsData['Электролиты'] = {};
+            const elect = tabsData['Электролиты'];
+            elect['Натрий (Na⁺)'] = { refs: ['135–145 ммоль/л'], lowTitle: 'Гипонатриемия', low: 'Избыток воды: ХСН, цирроз, СНСАДГ, гипотиреоз. Потеря натрия: рвота, диуретики, сольтеряющая нефропатия. Тяжёлая гипонатриемия < 120 — отёк мозга.', highTitle: 'Гипернатриемия', high: 'Дефицит воды: несахарный диабет, осмотический диурез, недостаточное поступление жидкости, потеря через ЖКТ и кожу.' };
+            elect['Калий (K⁺)'] = { refs: ['3.5–5.1 ммоль/л'], lowTitle: 'Гипокалиемия', low: 'Потери через ЖКТ (рвота, понос), диуретики, гиперальдостеронизм, почечный канальцевый ацидоз. Угроза аритмий.', highTitle: 'Гиперкалиемия', high: 'ОПН/ХПН, передозировка калий-сберегающих диуретиков, некроз тканей, гемолиз (в пробирке — псевдогиперкалиемия), дефицит альдостерона. K⁺ > 7.0 — остановка сердца.' };
+            elect['Кальций общий'] = { refs: ['2.15–2.55 ммоль/л'], lowTitle: 'Гипокальциемия', low: 'Гипопаратиреоз после тиреоидэктомии, дефицит витамина D, острый панкреатит, почечная недостаточность.', highTitle: 'Гиперкальциемия', high: 'Первичный гиперпаратиреоз, метастазы в кости, миеломная болезнь, интоксикация витамином D, саркоидоз.' };
+            elect['Кальций ионизированный (Ca²⁺)'] = { refs: ['1.13–1.32 ммоль/л'], lowTitle: 'Снижение', low: 'Алкалоз (повышенное связывание с белками), гипопаратиреоз, дефицит витамина D, массивная гемотрансфузия (цитратная интоксикация).', highTitle: 'Повышение', high: 'Ацидоз (снижение связывания с белками), гиперпаратиреоз, злокачественные опухоли с остеолизом.' };
+            elect['Магний (Mg²⁺)'] = { refs: ['0.75–1.0 ммоль/л'], lowTitle: 'Гипомагниемия', low: 'Алкоголизм, диарея, диуретики, гиперальдостеронизм, ингибиторы протонной помпы (длительный приём). Проявляется аритмиями, тетанией.', highTitle: 'Гипермагниемия', high: 'Почечная недостаточность, передозировка антацидов, слабительных. Вызывает угнетение ЦНС и дыхания.' };
+            elect['Фосфор неорганический'] = { refs: ['0.87–1.45 ммоль/л'], lowTitle: 'Гипофосфатемия', low: 'Алкоголизм, рефидинг-синдром, респираторный алкалоз, гиперпаратиреоз, дефицит витамина D.', highTitle: 'Гиперфосфатемия', high: 'ХПН, гипопаратиреоз, рабдомиолиз, синдром лизиса опухоли, избыток витамина D.' };
+
+            const tabIcons = {
+                'Общий анализ крови': '🩸',
+                'Биохимия крови': '🧪',
+                'Общий анализ мочи': '🔬',
+                'Коагулограмма': '🩹',
+                'Гормональный профиль': '⚡',
+                'КЩС': '🫁',
+                'Электролиты': '💧'
+            };
+
+            const contentArea = document.getElementById('contentArea');
+            const topNav = document.getElementById('topNav');
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modalContent = document.getElementById('modalContent');
+            const tabNames = Object.keys(tabsData);
+            let currentTab = tabNames[0];
+
+            function renderTopNav() {
+                topNav.innerHTML = '';
+                tabNames.forEach(tabName => {
+                    const btn = document.createElement('button');
+                    btn.className = 'top-nav-tab' + (tabName === currentTab ? ' active' : '');
+                    btn.innerHTML = `<span class="nav-icon">${tabIcons[tabName] || '▸'}</span>${tabName}`;
+                    btn.addEventListener('click', () => switchTab(tabName));
+                    topNav.appendChild(btn);
+                });
+                setTimeout(() => {
+                    const activeTab = topNav.querySelector('.top-nav-tab.active');
+                    if (activeTab) {
+                        activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                    }
+                }, 100);
+            }
+
+            function switchTab(tabName) {
+                currentTab = tabName;
+                renderTopNav();
+                renderCards(tabName);
+                contentArea.scrollTop = 0;
+            }
+
+            function renderCards(tabName) {
+                const tests = tabsData[tabName];
+                const count = Object.keys(tests).length;
+                contentArea.innerHTML = `
+                    <h2>${tabName} <span class="count-badge">${count} показателей</span></h2>
+                `;
+                Object.entries(tests).forEach(([testName, testData]) => {
+                    const refsHtml = testData.refs.map(r => `<span>${r}</span>`).join('');
+                    const card = document.createElement('div');
+                    card.className = 'test-card';
+                    card.innerHTML = `
+                        <div class="test-card-left">
+                            <span class="test-name">${testName}</span>
+                            <div class="test-refs">${refsHtml}</div>
+                        </div>
+                        <button class="test-card-btn" title="Подробности">ⓘ</button>
+                    `;
+                    card.addEventListener('click', (e) => {
+                        if (e.target.closest('.test-card-btn')) return;
+                        openModal(testName, testData);
+                    });
+                    card.querySelector('.test-card-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openModal(testName, testData);
+                    });
+                    contentArea.appendChild(card);
+                });
+            }
+
+            function openModal(testName, testData) {
+                let lowSection = '';
+                if (testData.lowTitle && testData.low) {
+                    lowSection = `
+                        <div class="modal-section-title">
+                            <span class="icon icon-down"></span> ${testData.lowTitle}
+                        </div>
+                        <div class="modal-text">${testData.low}</div>
+                    `;
+                }
+                let highSection = '';
+                if (testData.highTitle && testData.high) {
+                    highSection = `
+                        <div class="modal-section-title">
+                            <span class="icon icon-up"></span> ${testData.highTitle}
+                        </div>
+                        <div class="modal-text">${testData.high}</div>
+                    `;
+                }
+                modalContent.innerHTML = `
+                    <div class="modal-handle"></div>
+                    <button class="modal-close" id="modalCloseBtn">✕</button>
+                    <h3>${testName}</h3>
+                    <div class="modal-ref-block">
+                        <strong style="margin-right:6px;font-size:12px;">Нормы:</strong>
+                        ${testData.refs.map(r => `<span class="ref-badge">${r}</span>`).join('')}
+                    </div>
+                    ${lowSection}
+                    ${highSection}
+                `;
+                modalOverlay.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                modalContent.scrollTop = 0;
+                document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+                modalOverlay.addEventListener('click', function(e) {
+                    if (e.target === modalOverlay) closeModal();
+                });
+                let startY = 0;
+                modalContent.addEventListener('touchstart', (e) => {
+                    if (modalContent.scrollTop === 0) startY = e.touches[0].clientY;
+                }, { passive: true });
+                modalContent.addEventListener('touchmove', (e) => {
+                    if (modalContent.scrollTop === 0 && e.touches[0].clientY - startY > 60) {
+                        closeModal();
+                    }
+                }, { passive: true });
+            }
+
+            function closeModal() {
+                modalOverlay.style.display = 'none';
+                document.body.style.overflow = '';
+            }
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modalOverlay.style.display === 'flex') closeModal();
+            });
+
+            renderTopNav();
+            renderCards(currentTab);
+        })();
+    </script>
+</body>
+</html>
